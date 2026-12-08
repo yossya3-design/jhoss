@@ -249,6 +249,9 @@ function bita(S){ // S: hojas como AOA
 
 /* ---------- bases maestras (placas por EDT, clientes, N3, volumen) ---------- */
 // S: hojas como AOA. Devuelve solo las partes que reconoce: {pl,ru,plr} | {xy} | {n3} | {vol}
+/* canal del cliente: M = mayorista, K = key accounts (KA), R = resto */
+function canalDe(o){const t=['Channel','Local SubChannel PE','Unidad de Negocio','Cadena'].map(k=>NA(o[k])?'':String(o[k])).join(' ');
+  if(/mayorista|cash and carry|distribuidor/i.test(t))return 'M';if(/key accounts|\bKA\b|off mod/i.test(t)||/\bKA\b/i.test(NA(o['Supervisor Name'])?'':String(o['Supervisor Name'])))return 'K';return 'R'}
 function baseDe(S){
   const out={},norm=x=>String(x==null?'':x).trim().toUpperCase();
   const tabla=(aoa,need)=>{for(let i=0;i<Math.min(15,aoa.length);i++){const h=(aoa[i]||[]).map(norm);if(need.every(n=>h.includes(n)))return objs(aoa.slice(i))}return null};
@@ -260,9 +263,10 @@ function baseDe(S){
         plr.push([ruta,p,NA(r['CONDUCTOR1'])?'':id(r['CONDUCTOR1']),NA(r['COD. E.T'])?'':id(r['COD. E.T']),e,NA(r['CAPACIDAD'])?null:num(r['CAPACIDAD'])])});
       for(const p in cnt)if(cnt[p].size>1)delete pl[p]; // placa comodín usada por varios EDT: manda la ruta
       if(plr.length)Object.assign(out,{pl,ru,plr});continue}
-    if((t=tabla(A,['CUSTOMER ID','LATITUDE','LONGITUDE']))){const xy={};
-      t.forEach(o=>{const c=id(o['Customer ID']),la=num(o.Latitude),lo=num(o.Longitude);if(/^\d+$/.test(c)&&!isNaN(la)&&!isNaN(lo)&&la&&lo&&!(c in xy))xy[c]=[Math.round(la*1e5)/1e5,Math.round(lo*1e5)/1e5]});
-      if(Object.keys(xy).length)out.xy=xy;continue}
+    if((t=tabla(A,['CUSTOMER ID','LATITUDE','LONGITUDE']))){const xy={},cn={};
+      t.forEach(o=>{const c=id(o['Customer ID']),la=num(o.Latitude),lo=num(o.Longitude);if(/^\d+$/.test(c)&&!isNaN(la)&&!isNaN(lo)&&la&&lo&&!(c in xy))xy[c]=[Math.round(la*1e5)/1e5,Math.round(lo*1e5)/1e5];
+        if(/^\d+$/.test(c)&&!(c in cn)){const k=canalDe(o);if(k!=='R')cn[c]=k}});
+      if(Object.keys(xy).length)out.xy=xy;if(Object.keys(cn).length)out.cn=cn;continue}
     if((t=tabla(A,['CODIGO','CHECK']))){const n3={};
       t.forEach(o=>{const c=id(o.CODIGO);if(/^\d+$/.test(c)&&!NA(o.CHECK)&&!(c in n3))n3[c]=String(o.CHECK)});
       if(Object.keys(n3).length)out.n3=n3;continue}
@@ -286,6 +290,6 @@ function rechDe(S){
   return r.length?r:null;
 }
 
-const API={calc,bita,detect,fechaDe,TIPOS,noPE,baseDe,EDTN,rechDe};
+const API={calc,bita,detect,fechaDe,TIPOS,noPE,baseDe,EDTN,rechDe,canalDe};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else G.MOTOR=API;
 })(typeof window!=='undefined'?window:globalThis);
