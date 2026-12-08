@@ -1201,7 +1201,7 @@ async function guardarRech(rows,nombre,log){
   const id=await putJSON(all);if(!id)throw new Error('no se pudo guardar el MR');const ds=all.map(a=>a[0]);
   const p={id,n:nombre,at:nowL(),desde:ds[0],hasta:ds[ds.length-1],filas:all.length};if(NET)await postAPI('rech',p);
   RECH={_id:id,r:all};RECHP=Object.assign({por:USER&&USER.n},p);
-  log(`   ✔ MR de rechazos: ${rows.length.toLocaleString('es-PE')} clientes rechazados del ${dmy(rows[0][0])} al ${dmy(rows[rows.length-1][0])} · acumulado ${dmy(p.desde)}–${dmy(p.hasta)}`);
+  const nf=rows.map(a=>a[0]).sort();log(`   ✔ MR de rechazos: ${rows.length.toLocaleString('es-PE')} clientes rechazados del ${dmy(nf[0])} al ${dmy(nf[nf.length-1])} · acumulado ${dmy(p.desde)}–${dmy(p.hasta)}`);
 }
 let rpF={de:'',ha:'',edt:'Todos'};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
@@ -1215,7 +1215,7 @@ function renderRep(){
   const rmin=R.length?R[0][0]:null,rmax=R.length?R[R.length-1][0]:null;
   const edts=[...new Set(BX.d.map(r=>r[3]))].filter(Boolean).sort();
   $('rpEdt').innerHTML=['Todos',...edts].map(e=>`<option${e===rpF.edt?' selected':''}>${esc(e)}</option>`).join('');
-  const D0=BX.d.filter(r=>(!rpF.de||r[0]>=rpF.de)&&(!rpF.ha||r[0]<=rpF.ha)&&(rpF.edt==='Todos'||r[3]===rpF.edt));
+  const D0=BX.d.filter(r=>r[0]>='2020'&&(!rpF.de||r[0]>=rpF.de)&&(!rpF.ha||r[0]<=rpF.ha)&&(rpF.edt==='Todos'||r[3]===rpF.edt));
   // un registro por fecha + cliente reprogramado
   const RP={};D0.filter(r=>r[8]==='REP').forEach(r=>{const k=r[0]+'|'+r[4];const x=RP[k]||(RP[k]={f:r[0],ruta:r[1],edt:r[3],c:String(r[4]),cli:r[5],hl:0});x.hl+=r[7]||0});
   const L=Object.values(RP).map(x=>{const ev=!!rmax&&x.f>=addD(rmin,-1)&&addD(x.f,1)<=rmax;let rc=null;if(ev){const h=addD(x.f,3);rc=(byC[x.c]||[]).find(a=>a[0]>x.f&&a[0]<=h)||null}return Object.assign(x,{ev,rc})});
@@ -1297,7 +1297,7 @@ async function procesar(files,forzar){
     }
   }catch(e){console.error(e);log('✖ Error: '+(e&&e.message||e))}
 }
-const VERSION='2026-12-08a';
+const VERSION='2026-12-08b';
 async function chkVersion(){if(!NET)return;try{const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();if(v&&v!==VERSION&&!$('verBan')){document.body.insertAdjacentHTML('afterbegin','<div id="verBan" style="position:fixed;top:0;left:0;right:0;z-index:60;background:#F2C52A;color:#1a1300;text-align:center;padding:10px;font-weight:700;cursor:pointer">Hay una versión nueva de Control T2 · toca aquí para actualizar</div>');$('verBan').onclick=()=>location.reload()}}catch(e){}}
 if(NET){chkVersion();setInterval(chkVersion,120000)}
 if(!NET)document.body.insertAdjacentHTML('afterbegin','<a href="https://seguimiento-delivery-t2.netlify.app/control" target="_blank" rel="noopener" style="display:block;position:relative;z-index:5;background:#D8253A;color:#fff;text-align:center;padding:10px;font-weight:700;text-decoration:none">⚠ Esta es la copia de prueba en Claude (data de ejemplo). La data real del día está en Control T2 → toca aquí para abrirlo</a>');
