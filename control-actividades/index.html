@@ -334,7 +334,7 @@ footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display
  </section>
  <section><h2><span class="n">R2</span>Tendencia por mes</h2><p class="sub">Cómo va la desplanificación y cuántas reprogramaciones terminan en rechazo al día siguiente.</p>
   <div class="card tw"><table><thead><tr><th>Mes</th><th>POCs desplan.</th><th>HL desplan.</th><th>Reprogramados</th><th>Evaluados</th><th>Entregados</th><th>Rechazados</th><th>% rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpM"></tbody></table></div></section>
- <section><h2><span class="n">R3</span>Tendencia por semana</h2><div class="card" id="rpW" style="overflow-x:auto"></div></section>
+ <section><h2><span class="n">R3</span><span id="rpWt">Tendencia diaria</span></h2><div class="bar"><button class="btn gold" id="rpGd">Por día</button><button class="btn" id="rpGs">Por semana</button></div><div class="card" id="rpW" style="overflow-x:auto"></div></section>
  <section><h2><span class="n">R4</span>Por empresario</h2>
   <div class="card tw"><table><thead><tr><th>Empresario</th><th>Reprogramados</th><th>Evaluados</th><th>Entregados</th><th>Rechazados</th><th>% rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpE"></tbody></table></div></section>
  <section><h2><span class="n">R5</span>Reprogramados que terminaron en rechazo</h2>
@@ -1204,7 +1204,7 @@ async function guardarRech(rows,nombre,log){
   const nf=rows.map(a=>a[0]).sort();log(`   ✔ MR de rechazos: ${rows.length.toLocaleString('es-PE')} clientes rechazados del ${dmy(nf[0])} al ${dmy(nf[nf.length-1])} · acumulado ${dmy(p.desde)}–${dmy(p.hasta)}`);
 }
 const rpMes=()=>{const d=(typeof D!=='undefined'&&D&&D.dia)||new Date(Date.now()-5*36e5).toISOString().slice(0,10);const a=d.slice(0,7)+'-01',n=new Date(+d.slice(0,4),+d.slice(5,7),0).getDate();return {de:a,ha:d.slice(0,7)+'-'+String(n).padStart(2,'0'),edt:'Todos'}};
-let rpF=null;
+let rpF=null,rpG='d';
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const semana=s=>{const d=new Date(s+'T12:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return d.toISOString().slice(0,10)};
 const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Set','Oct','Nov','Dic'];
@@ -1232,10 +1232,11 @@ function renderRep(){
   const meses=[...new Set(D0.map(r=>r[0].slice(0,7)))].sort();
   $('rpM').innerHTML=meses.map(m=>{const dm=D0.filter(r=>r[0].slice(0,7)===m),a=agr(L.filter(x=>x.f.slice(0,7)===m));return `<tr><td><b>${MES[+m.slice(5,7)-1]} ${m.slice(0,4)}</b></td><td>${new Set(dm.map(r=>r[0]+'|'+r[4])).size.toLocaleString('es-PE')}</td><td>${f1(dm.reduce((s,r)=>s+(r[7]||0),0))}</td><td>${a.n}</td><td>${a.ev}</td><td>${a.ok}</td><td>${a.re?`<span class="pill r">${a.re}</span>`:a.ev?'<span class="pill g">0</span>':'—'}</td><td>${pill(a.p)}</td><td>${a.ev?f1(a.hl):'—'}</td></tr>`}).join('')||'<tr><td colspan="9" class="nota">Sin datos.</td></tr>';
   // por semana: barras
-  const sems=[...new Set(L.map(x=>semana(x.f)))].sort();
+  const kf=rpG==='d'?(x=>x):semana;$('rpWt').textContent=rpG==='d'?'Tendencia diaria':'Tendencia por semana';$('rpGd').classList.toggle('gold',rpG==='d');$('rpGs').classList.toggle('gold',rpG!=='d');
+  const sems=[...new Set(L.map(x=>kf(x.f)))].sort();
   if(!sems.length)$('rpW').innerHTML='<p class="nota">Sin reprogramaciones en el periodo.</p>';
-  else{const A=sems.map(w=>({w,...agr(L.filter(x=>semana(x.f)===w))})),mx=Math.max(...A.map(a=>a.n),1),bw=Math.max(34,Math.min(70,Math.floor(900/A.length))),H=180,W=A.length*bw+40;
-    $('rpW').innerHTML=`<svg viewBox="0 0 ${W} ${H+56}" style="min-width:${Math.min(W,900)}px;width:100%;max-height:300px">${A.map((a,i)=>{const x=20+i*bw,h=a.n/mx*H,ho=a.ok/mx*H,hr=a.re/mx*H,hp=(a.n-a.ev)/mx*H;return `<g><rect x="${x+4}" y="${H-h+20}" width="${bw-8}" height="${hp}" fill="#4a463d"/><rect x="${x+4}" y="${H-ho-hr+20}" width="${bw-8}" height="${ho}" fill="#2E9E4A"/><rect x="${x+4}" y="${H-hr+20}" width="${bw-8}" height="${hr}" fill="#D8253A"/><text x="${x+bw/2}" y="${H-h+14}" text-anchor="middle" font-size="11" fill="#F4F1E8" font-family="JetBrains Mono">${a.n}</text><text x="${x+bw/2}" y="${H+36}" text-anchor="middle" font-size="10" fill="#B9B3A3" font-family="JetBrains Mono">${dmy(a.w)}</text><text x="${x+bw/2}" y="${H+50}" text-anchor="middle" font-size="11" font-weight="700" fill="${a.p==null?'#B9B3A3':a.p>=15?'#ff6b7a':a.p>=8?'#F5B800':'#5fd47c'}" font-family="JetBrains Mono">${a.p==null?'—':a.p+'%'}</text></g>`}).join('')}</svg><div class="legend"><span><i class="dot" style="background:#2E9E4A"></i>Entregado al día siguiente</span><span><i class="dot" style="background:#D8253A"></i>Rechazado al día siguiente</span><span><i class="dot" style="background:#4a463d"></i>Sin MR para evaluar</span><span>Arriba: reprogramados · abajo: semana (lunes) y % de rechazo</span></div>`}
+  else{const A=sems.map(w=>({w,...agr(L.filter(x=>kf(x.f)===w))})),mx=Math.max(...A.map(a=>a.n),1),bw=Math.max(34,Math.min(70,Math.floor(900/A.length))),H=180,W=A.length*bw+40;
+    $('rpW').innerHTML=`<svg viewBox="0 0 ${W} ${H+56}" style="min-width:${Math.min(W,900)}px;width:100%;max-height:300px">${A.map((a,i)=>{const x=20+i*bw,h=a.n/mx*H,ho=a.ok/mx*H,hr=a.re/mx*H,hp=(a.n-a.ev)/mx*H;return `<g><rect x="${x+4}" y="${H-h+20}" width="${bw-8}" height="${hp}" fill="#4a463d"/><rect x="${x+4}" y="${H-ho-hr+20}" width="${bw-8}" height="${ho}" fill="#2E9E4A"/><rect x="${x+4}" y="${H-hr+20}" width="${bw-8}" height="${hr}" fill="#D8253A"/><text x="${x+bw/2}" y="${H-h+14}" text-anchor="middle" font-size="11" fill="#F4F1E8" font-family="JetBrains Mono">${a.n}</text><text x="${x+bw/2}" y="${H+36}" text-anchor="middle" font-size="10" fill="#B9B3A3" font-family="JetBrains Mono">${rpG==='d'?['Do','Lu','Ma','Mi','Ju','Vi','Sá'][new Date(a.w+'T12:00:00Z').getUTCDay()]+' '+dmy(a.w):dmy(a.w)}</text><text x="${x+bw/2}" y="${H+50}" text-anchor="middle" font-size="11" font-weight="700" fill="${a.p==null?'#B9B3A3':a.p>=15?'#ff6b7a':a.p>=8?'#F5B800':'#5fd47c'}" font-family="JetBrains Mono">${a.p==null?'—':a.p+'%'}</text></g>`}).join('')}</svg><div class="legend"><span><i class="dot" style="background:#2E9E4A"></i>Entregado al día siguiente</span><span><i class="dot" style="background:#D8253A"></i>Rechazado al día siguiente</span><span><i class="dot" style="background:#4a463d"></i>Sin MR para evaluar</span><span>Arriba: reprogramados · abajo: ${rpG==='d'?'día de la despla.':'semana (lunes)'} y % de rechazo</span></div>`}
   // por empresario
   const ee=[...new Set(L.map(x=>x.edt))];
   $('rpE').innerHTML=ee.map(e=>({e,...agr(L.filter(x=>x.edt===e))})).sort((a,b)=>b.re-a.re||b.n-a.n).map(a=>`<tr class="click" data-e="${esc(a.e)}"><td><b>${esc(a.e)}</b></td><td>${a.n}</td><td>${a.ev}</td><td>${a.ok}</td><td>${a.re?`<span class="pill r">${a.re}</span>`:'<span class="pill g">0</span>'}</td><td>${pill(a.p)}</td><td>${f1(a.hl)}</td></tr>`).join('')+(ee.length?`<tr class="tot"><td>TOTAL</td><td>${T.n}</td><td>${T.ev}</td><td>${T.ok}</td><td>${T.re}</td><td>${T.p==null?'—':T.p+'%'}</td><td>${f1(T.hl)}</td></tr>`:'');
@@ -1246,7 +1247,7 @@ function renderRep(){
   $('rpN').textContent=RR.length>300?`Mostrando 300 de ${RR.length}.`:'';
 }
 $('rpDe').onchange=e=>{rpF.de=e.target.value;renderRep()};$('rpHa').onchange=e=>{rpF.ha=e.target.value;renderRep()};$('rpEdt').onchange=e=>{rpF.edt=e.target.value;renderRep()};
-$('rpClr').onclick=()=>{rpF={de:'',ha:'',edt:'Todos'};renderRep()};$('rpMesB').onclick=()=>{rpF=rpMes();renderRep()};
+$('rpClr').onclick=()=>{rpF={de:'',ha:'',edt:'Todos'};renderRep()};$('rpMesB').onclick=()=>{rpF=rpMes();renderRep()};$('rpGd').onclick=()=>{rpG='d';renderRep()};$('rpGs').onclick=()=>{rpG='s';renderRep()};
 $('rpIn').onchange=ev=>{const files=[...ev.target.files];ev.target.value='';if(files.length){$('rpMsg').textContent='Leyendo…';procesar(files,false).then(()=>{$('rpMsg').textContent=$('upMsg').textContent.split('\n').filter(l=>/MR de rechazos|✖/.test(l)).join(' ');go('rep')})}};
 
 $('baseIn').onchange=ev=>{const files=[...ev.target.files];ev.target.value='';if(files.length){go('carga');procesar(files,false).then(()=>{$('baseMsg').textContent=$('upMsg').textContent.split('\n').filter(l=>/Base|✖/.test(l)).join(' ')})}};
@@ -1299,7 +1300,7 @@ async function procesar(files,forzar){
     }
   }catch(e){console.error(e);log('✖ Error: '+(e&&e.message||e))}
 }
-const VERSION='2026-12-08c';
+const VERSION='2026-12-08d';
 async function chkVersion(){if(!NET)return;try{const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();if(v&&v!==VERSION&&!$('verBan')){document.body.insertAdjacentHTML('afterbegin','<div id="verBan" style="position:fixed;top:0;left:0;right:0;z-index:60;background:#F2C52A;color:#1a1300;text-align:center;padding:10px;font-weight:700;cursor:pointer">Hay una versión nueva de Control T2 · toca aquí para actualizar</div>');$('verBan').onclick=()=>location.reload()}}catch(e){}}
 if(NET){chkVersion();setInterval(chkVersion,120000)}
 if(!NET)document.body.insertAdjacentHTML('afterbegin','<a href="https://seguimiento-delivery-t2.netlify.app/control" target="_blank" rel="noopener" style="display:block;position:relative;z-index:5;background:#D8253A;color:#fff;text-align:center;padding:10px;font-weight:700;text-decoration:none">⚠ Esta es la copia de prueba en Claude (data de ejemplo). La data real del día está en Control T2 → toca aquí para abrirlo</a>');
