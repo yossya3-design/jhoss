@@ -337,8 +337,12 @@ footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display
  <section><h2><span class="n">R3</span><span id="rpWt">Tendencia diaria</span></h2><div class="bar"><button class="btn gold" id="rpGd">Por día</button><button class="btn" id="rpGs">Por semana</button></div><div class="card" id="rpW" style="overflow-x:auto"></div></section>
  <section><h2><span class="n">R4</span>Por empresario</h2>
   <div class="card tw"><table><thead><tr><th>Empresario</th><th>Reprogramados</th><th>Evaluados</th><th>Entregados</th><th>Rechazados</th><th>% rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpE"></tbody></table></div></section>
- <section><h2><span class="n">R5</span>Reprogramados que terminaron en rechazo</h2>
-  <div class="card tw"><table><thead><tr><th>Fecha despla.</th><th>Ruta</th><th>Empresario</th><th>Cliente</th><th>HL reprog.</th><th>Fecha rechazo</th><th>Ruta rechazo</th><th>Tipo</th><th>Motivo del rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpD"></tbody></table></div>
+ <section><h2><span class="n">R5</span>Por supervisor de ventas</h2><p class="sub">Toca un supervisor para filtrar toda la pestaña. <span id="rpFx"></span></p>
+  <div class="card tw"><table><thead><tr><th>Supervisor</th><th>Reprogramados</th><th>Evaluados</th><th>Entregados</th><th>Rechazados</th><th>% rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpS"></tbody></table></div></section>
+ <section><h2><span class="n">R6</span>Por zona</h2><p class="sub">Zona de ventas del cliente (BD Cliente). Toca una zona para filtrar.</p>
+  <div class="card tw"><table><thead><tr><th>Zona</th><th>Supervisor</th><th>Reprogramados</th><th>Evaluados</th><th>Entregados</th><th>Rechazados</th><th>% rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpZ"></tbody></table></div></section>
+ <section><h2><span class="n">R7</span>Reprogramados que terminaron en rechazo</h2>
+  <div class="card tw"><table><thead><tr><th>Fecha despla.</th><th>Ruta</th><th>Empresario</th><th>Zona</th><th>Supervisor</th><th>Cliente</th><th>HL reprog.</th><th>Fecha rechazo</th><th>Ruta rechazo</th><th>Tipo</th><th>Motivo del rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpD"></tbody></table></div>
   <p class="nota" id="rpN"></p></section>
 </div>
 
@@ -1217,9 +1221,9 @@ function renderRep(){
   const rmin=R.length?R[0][0]:null,rmax=R.length?R[R.length-1][0]:null;
   const edts=[...new Set(BX.d.map(r=>r[3]))].filter(Boolean).sort();
   $('rpEdt').innerHTML=['Todos',...edts].map(e=>`<option${e===rpF.edt?' selected':''}>${esc(e)}</option>`).join('');
-  const D0=BX.d.filter(r=>r[0]>='2020'&&(!rpF.de||r[0]>=rpF.de)&&(!rpF.ha||r[0]<=rpF.ha)&&(rpF.edt==='Todos'||r[3]===rpF.edt));
+  const D0=BX.d.filter(r=>r[0]>='2020'&&(!rpF.de||r[0]>=rpF.de)&&(!rpF.ha||r[0]<=rpF.ha)&&(rpF.edt==='Todos'||r[3]===rpF.edt)&&(!rpF.sv||(r[10]||'Sin supervisor')===rpF.sv)&&(!rpF.zn||(r[12]||'Sin zona')===rpF.zn));
   // un registro por fecha + cliente reprogramado
-  const RP={};D0.filter(r=>r[8]==='REP').forEach(r=>{const k=r[0]+'|'+r[4];const x=RP[k]||(RP[k]={f:r[0],ruta:r[1],edt:r[3],c:String(r[4]),cli:r[5],hl:0});x.hl+=r[7]||0});
+  const RP={};D0.filter(r=>r[8]==='REP').forEach(r=>{const k=r[0]+'|'+r[4];const x=RP[k]||(RP[k]={f:r[0],ruta:r[1],edt:r[3],c:String(r[4]),cli:r[5],sv:r[10]||'Sin supervisor',zn:r[12]||'Sin zona',hl:0});x.hl+=r[7]||0});
   const L=Object.values(RP).map(x=>{const ev=!!rmax&&x.f>=addD(rmin,-1)&&addD(x.f,1)<=rmax;let rc=null;if(ev){const h=addD(x.f,3);rc=(byC[x.c]||[]).find(a=>a[0]>x.f&&a[0]<=h)||null}return Object.assign(x,{ev,rc})});
   const agr=v=>{const e=v.filter(x=>x.ev),r=e.filter(x=>x.rc);return {n:v.length,ev:e.length,ok:e.length-r.length,re:r.length,p:e.length?Math.round(r.length/e.length*1000)/10:null,hl:r.reduce((a,x)=>a+x.rc[4],0)}};
   const T=agr(L),tot=D0.length?new Set(D0.map(r=>r[0]+'|'+r[4])).size:0;
@@ -1241,13 +1245,24 @@ function renderRep(){
   const ee=[...new Set(L.map(x=>x.edt))];
   $('rpE').innerHTML=ee.map(e=>({e,...agr(L.filter(x=>x.edt===e))})).sort((a,b)=>b.re-a.re||b.n-a.n).map(a=>`<tr class="click" data-e="${esc(a.e)}"><td><b>${esc(a.e)}</b></td><td>${a.n}</td><td>${a.ev}</td><td>${a.ok}</td><td>${a.re?`<span class="pill r">${a.re}</span>`:'<span class="pill g">0</span>'}</td><td>${pill(a.p)}</td><td>${f1(a.hl)}</td></tr>`).join('')+(ee.length?`<tr class="tot"><td>TOTAL</td><td>${T.n}</td><td>${T.ev}</td><td>${T.ok}</td><td>${T.re}</td><td>${T.p==null?'—':T.p+'%'}</td><td>${f1(T.hl)}</td></tr>`:'');
   $('rpE').querySelectorAll('tr[data-e]').forEach(tr=>tr.onclick=()=>{rpF.edt=rpF.edt===tr.dataset.e?'Todos':tr.dataset.e;renderRep()});
+  const fila=(a,lbl,extra)=>`<td><b>${esc(lbl)}</b></td>${extra||''}<td>${a.n}</td><td>${a.ev}</td><td>${a.ok}</td><td>${a.re?`<span class="pill r">${a.re}</span>`:'<span class="pill g">0</span>'}</td><td>${pill(a.p)}</td><td>${f1(a.hl)}</td>`;
+  const totR=n=>`<tr class="tot"><td>TOTAL</td>${'<td></td>'.repeat(n)}<td>${T.n}</td><td>${T.ev}</td><td>${T.ok}</td><td>${T.re}</td><td>${T.p==null?'—':T.p+'%'}</td><td>${f1(T.hl)}</td></tr>`;
+  const ord=(a,b)=>b.re-a.re||(b.p||0)-(a.p||0)||b.n-a.n;
+  const ss=[...new Set(L.map(x=>x.sv))].map(k=>({k,...agr(L.filter(x=>x.sv===k))})).sort(ord);
+  $('rpS').innerHTML=ss.map(a=>`<tr class="click${rpF.sv===a.k?' selr':''}" data-s="${esc(a.k)}">${fila(a,a.k)}</tr>`).join('')+(ss.length?totR(0):'');
+  $('rpS').querySelectorAll('tr[data-s]').forEach(tr=>tr.onclick=()=>{rpF.sv=rpF.sv===tr.dataset.s?'':tr.dataset.s;renderRep()});
+  const zz=[...new Set(L.map(x=>x.zn))].map(k=>{const v=L.filter(x=>x.zn===k),c={};v.forEach(x=>c[x.sv]=(c[x.sv]||0)+1);return {k,sv:Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0],...agr(v)}}).sort(ord);
+  $('rpZ').innerHTML=zz.map(a=>`<tr class="click${rpF.zn===a.k?' selr':''}" data-z="${esc(a.k)}">${fila(a,a.k,`<td>${esc(a.sv)}</td>`)}</tr>`).join('')+(zz.length?totR(1):'');
+  $('rpZ').querySelectorAll('tr[data-z]').forEach(tr=>tr.onclick=()=>{rpF.zn=rpF.zn===tr.dataset.z?'':tr.dataset.z;renderRep()});
+  $('rpFx').innerHTML=(rpF.sv||rpF.zn)?`Filtro: <b>${esc([rpF.sv,rpF.zn].filter(Boolean).join(' · '))}</b> <button class="btn" id="rpFq" style="padding:2px 10px;font-size:12px">quitar</button>`:'';
+  if($('rpFq'))$('rpFq').onclick=()=>{rpF.sv=rpF.zn='';renderRep()};
   // detalle
   const RR=L.filter(x=>x.rc).sort((a,b)=>b.f<a.f?-1:b.f>a.f?1:0);
-  $('rpD').innerHTML=RR.slice(0,300).map(x=>`<tr><td class="mono">${dmy(x.f)}</td><td>${esc(x.ruta)}</td><td>${esc(x.edt)}</td><td style="white-space:normal">${esc(x.c)} · ${esc(x.cli)}</td><td>${f1(x.hl)}</td><td class="mono">${dmy(x.rc[0])}</td><td>${esc(x.rc[1])}</td><td><span class="pill ${x.rc[7]==='T'?'r':'y'}">${x.rc[7]==='T'?'Total':'Parcial'}</span></td><td style="white-space:normal">${esc(x.rc[6])}</td><td>${f1(x.rc[4])}</td></tr>`).join('')||'<tr><td colspan="10" class="nota">Ningún reprogramado terminó en rechazo en el periodo evaluado.</td></tr>';
+  $('rpD').innerHTML=RR.slice(0,300).map(x=>`<tr><td class="mono">${dmy(x.f)}</td><td>${esc(x.ruta)}</td><td>${esc(x.edt)}</td><td class="mono">${esc(x.zn)}</td><td>${esc(x.sv)}</td><td style="white-space:normal">${esc(x.c)} · ${esc(x.cli)}</td><td>${f1(x.hl)}</td><td class="mono">${dmy(x.rc[0])}</td><td>${esc(x.rc[1])}</td><td><span class="pill ${x.rc[7]==='T'?'r':'y'}">${x.rc[7]==='T'?'Total':'Parcial'}</span></td><td style="white-space:normal">${esc(x.rc[6])}</td><td>${f1(x.rc[4])}</td></tr>`).join('')||'<tr><td colspan="10" class="nota">Ningún reprogramado terminó en rechazo en el periodo evaluado.</td></tr>';
   $('rpN').textContent=RR.length>300?`Mostrando 300 de ${RR.length}.`:'';
 }
 $('rpDe').onchange=e=>{rpF.de=e.target.value;renderRep()};$('rpHa').onchange=e=>{rpF.ha=e.target.value;renderRep()};$('rpEdt').onchange=e=>{rpF.edt=e.target.value;renderRep()};
-$('rpClr').onclick=()=>{rpF={de:'',ha:'',edt:'Todos'};renderRep()};$('rpMesB').onclick=()=>{rpF=rpMes();renderRep()};$('rpGd').onclick=()=>{rpG='d';renderRep()};$('rpGs').onclick=()=>{rpG='s';renderRep()};
+$('rpClr').onclick=()=>{rpF={de:'',ha:'',edt:'Todos',sv:'',zn:''};renderRep()};$('rpMesB').onclick=()=>{rpF=rpMes();renderRep()};$('rpGd').onclick=()=>{rpG='d';renderRep()};$('rpGs').onclick=()=>{rpG='s';renderRep()};
 $('rpIn').onchange=ev=>{const files=[...ev.target.files];ev.target.value='';if(files.length){$('rpMsg').textContent='Leyendo…';procesar(files,false).then(()=>{$('rpMsg').textContent=$('upMsg').textContent.split('\n').filter(l=>/MR de rechazos|✖/.test(l)).join(' ');go('rep')})}};
 
 $('baseIn').onchange=ev=>{const files=[...ev.target.files];ev.target.value='';if(files.length){go('carga');procesar(files,false).then(()=>{$('baseMsg').textContent=$('upMsg').textContent.split('\n').filter(l=>/Base|✖/.test(l)).join(' ')})}};
@@ -1300,7 +1315,7 @@ async function procesar(files,forzar){
     }
   }catch(e){console.error(e);log('✖ Error: '+(e&&e.message||e))}
 }
-const VERSION='2026-12-08d';
+const VERSION='2026-12-08e';
 async function chkVersion(){if(!NET)return;try{const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();if(v&&v!==VERSION&&!$('verBan')){document.body.insertAdjacentHTML('afterbegin','<div id="verBan" style="position:fixed;top:0;left:0;right:0;z-index:60;background:#F2C52A;color:#1a1300;text-align:center;padding:10px;font-weight:700;cursor:pointer">Hay una versión nueva de Control T2 · toca aquí para actualizar</div>');$('verBan').onclick=()=>location.reload()}}catch(e){}}
 if(NET){chkVersion();setInterval(chkVersion,120000)}
 if(!NET)document.body.insertAdjacentHTML('afterbegin','<a href="https://seguimiento-delivery-t2.netlify.app/control" target="_blank" rel="noopener" style="display:block;position:relative;z-index:5;background:#D8253A;color:#fff;text-align:center;padding:10px;font-weight:700;text-decoration:none">⚠ Esta es la copia de prueba en Claude (data de ejemplo). La data real del día está en Control T2 → toca aquí para abrirlo</a>');
