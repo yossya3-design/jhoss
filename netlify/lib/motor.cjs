@@ -273,6 +273,19 @@ function baseDe(S){
   return Object.keys(out).length?out:null;
 }
 
-const API={calc,bita,detect,fechaDe,TIPOS,noPE,baseDe,EDTN};
+/* ---------- MR de rechazos (RECHAZOS_MR.xlsx): un registro por fecha y cliente ---------- */
+function rechDe(S){
+  const out={},norm=x=>String(x==null?'':x).trim().toUpperCase();
+  for(const n of Object.keys(S)){const A=S[n]||[];let hi=-1;
+    for(let i=0;i<Math.min(10,A.length);i++){const h=(A[i]||[]).map(norm);if(h.includes('MOTIVO NO ENTREGADO')&&h.includes('HL_NOENT')&&h.includes('CLIENTE')&&h.includes('FECHA')){hi=i;break}}
+    if(hi<0)continue;
+    objs(A.slice(hi)).forEach(o=>{const f=dateOf(o.Fecha),c=id(o.Cliente);if(!f||!c)return;const k=f+'|'+c;
+      const a=out[k]||(out[k]=[f,str(o.Ruta).trim(),str(o.Empresario).trim(),c,0,0,str(o['Motivo No Entregado']).trim(),/total/i.test(str(o['R/M']))?'T':'P']);
+      a[4]+=num(o.HL_NoEnt)||0;a[5]+=num(o.Cjs_NoEnt)||0;if(/total/i.test(str(o['R/M'])))a[7]='T'})}
+  const r=Object.values(out).map(a=>(a[4]=Math.round(a[4]*1e4)/1e4,a[5]=Math.round(a[5]),a));
+  return r.length?r:null;
+}
+
+const API={calc,bita,detect,fechaDe,TIPOS,noPE,baseDe,EDTN,rechDe};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else G.MOTOR=API;
 })(typeof window!=='undefined'?window:globalThis);

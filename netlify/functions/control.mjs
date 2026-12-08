@@ -51,6 +51,7 @@ export default async (req) => {
       }
       if (op === "ck") return json({ ok: true, ck: (await st.get("ck", { type: "json" })) || {} });
       if (op === "base") return json({ ok: true, base: (await st.get("baseptr", { type: "json" })) || null });
+      if (op === "rech") return json({ ok: true, rech: (await st.get("rechptr", { type: "json" })) || null });
       if (op === "pend") {
         const dia = url.searchParams.get("dia") || "";
         if (!DIA_OK.test(dia)) return json({ ok: false, error: "dia" }, 400);
@@ -113,6 +114,13 @@ export default async (req) => {
         if (d.snap) hist.push(d.snap);
         delete d.snap;
         await st.setJSON("dia/" + d.dia, Object.assign({}, d, { hist }));
+        return json({ ok: true });
+      }
+      if (op === "rech") {
+        const b = limpio(await req.json(), 2000);
+        if (!ID_OK.test(b.id || "")) return json({ ok: false, error: "id" }, 400);
+        b.por = s.n;
+        await st.setJSON("rechptr", b);
         return json({ ok: true });
       }
       if (op === "pend") {

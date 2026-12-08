@@ -247,6 +247,7 @@ footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display
  <button data-p="ven">🤝 Ventas</button>
  <button data-p="sic">⏱ Ruta SIC</button>
  <button data-p="desp">📋 Estatus de desplanificación</button>
+ <button data-p="rep">🔁 Reprogramación vs rechazo</button>
  <button data-p="carga">📂 Carga y descarga</button>
 </nav>
 
@@ -323,6 +324,24 @@ footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display
 </div>
 
 <!-- CARGA Y DESCARGA -->
+<div class="page" id="p-rep">
+ <section>
+  <h2><span class="n">R1</span>Seguimiento de reprogramación respecto al rechazo</h2>
+  <p class="sub">Cada cliente <b>reprogramado</b> en la bitácora se busca en el MR de rechazos de los días siguientes (hasta 3 días). Si aparece, quedó <b style="color:var(--bad)">rechazado</b>; si no aparece, se cuenta como <b style="color:var(--ok)">entregado</b>.</p>
+  <div class="bar"><span class="fecha" id="rpInfo"></span><label class="btn" style="padding:6px 12px;font-size:13px">📤 Subir MR de rechazos<input id="rpIn" type="file" accept=".xlsx,.xls,.xlsm" hidden></label><span class="nota" id="rpMsg" style="margin:0"></span></div>
+  <div class="bar"><label class="fecha">Desde <input type="date" id="rpDe"></label><label class="fecha">Hasta <input type="date" id="rpHa"></label><select id="rpEdt"></select><button class="btn" id="rpClr">Todo</button></div>
+  <div class="vk" id="rpK"></div>
+ </section>
+ <section><h2><span class="n">R2</span>Tendencia por mes</h2><p class="sub">Cómo va la desplanificación y cuántas reprogramaciones terminan en rechazo al día siguiente.</p>
+  <div class="card tw"><table><thead><tr><th>Mes</th><th>POCs desplan.</th><th>HL desplan.</th><th>Reprogramados</th><th>Evaluados</th><th>Entregados</th><th>Rechazados</th><th>% rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpM"></tbody></table></div></section>
+ <section><h2><span class="n">R3</span>Tendencia por semana</h2><div class="card" id="rpW" style="overflow-x:auto"></div></section>
+ <section><h2><span class="n">R4</span>Por empresario</h2>
+  <div class="card tw"><table><thead><tr><th>Empresario</th><th>Reprogramados</th><th>Evaluados</th><th>Entregados</th><th>Rechazados</th><th>% rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpE"></tbody></table></div></section>
+ <section><h2><span class="n">R5</span>Reprogramados que terminaron en rechazo</h2>
+  <div class="card tw"><table><thead><tr><th>Fecha despla.</th><th>Ruta</th><th>Empresario</th><th>Cliente</th><th>HL reprog.</th><th>Fecha rechazo</th><th>Ruta rechazo</th><th>Tipo</th><th>Motivo del rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpD"></tbody></table></div>
+  <p class="nota" id="rpN"></p></section>
+</div>
+
 <div class="page" id="p-carga">
  <section>
   <h2><span class="n">26</span>Cargar archivos del corte</h2>
@@ -1173,6 +1192,61 @@ async function getDia(dia){
   if(NET){const r=await afetch(API+'?op=dia&dia='+dia,{cache:'no-store'});const j=await r.json();return j.ok?j.dia:null}
   if(!DB)return null;const sn=await DB.doc('dias/'+dia).get();return sn.exists?sn.data():null}
 function snapDe(out){const o={h:nowHM(),e:{}};const prevD=D;try{D=out;[...new Set(out.tours.map(t=>t.edt))].forEach(e=>{const a=agg(out.tours.filter(t=>t.edt===e));o.e[e]=[a.salP,a.p1P,a.hlP]});const a=agg(out.tours);o.e['CD']=[a.salP,a.p1P,a.hlP]}finally{D=prevD}return o}
+
+/* ---------- reprogramación vs rechazo (MR de rechazos) ---------- */
+let RECH=null,RECHP=null;
+async function cargarRech(){if(!NET)return;try{const j=await (await afetch(API+'?op=rech',{cache:'no-store'})).json();RECHP=j.ok?j.rech:null;if(RECHP&&RECHP.id&&(!RECH||RECH._id!==RECHP.id)){const r=await getJSON(RECHP.id);RECH={_id:RECHP.id,r}}}catch(e){console.warn(e)}}
+async function guardarRech(rows,nombre,log){
+  await cargarRech();const fs=new Set(rows.map(a=>a[0]));const prev=(RECH&&RECH.r||[]).filter(a=>!fs.has(a[0]));const all=prev.concat(rows).sort((a,b)=>a[0]<b[0]?-1:1);
+  const id=await putJSON(all);if(!id)throw new Error('no se pudo guardar el MR');const ds=all.map(a=>a[0]);
+  const p={id,n:nombre,at:nowL(),desde:ds[0],hasta:ds[ds.length-1],filas:all.length};if(NET)await postAPI('rech',p);
+  RECH={_id:id,r:all};RECHP=Object.assign({por:USER&&USER.n},p);
+  log(`   ✔ MR de rechazos: ${rows.length.toLocaleString('es-PE')} clientes rechazados del ${dmy(rows[0][0])} al ${dmy(rows[rows.length-1][0])} · acumulado ${dmy(p.desde)}–${dmy(p.hasta)}`);
+}
+let rpF={de:'',ha:'',edt:'Todos'};
+const addD=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const semana=s=>{const d=new Date(s+'T12:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return d.toISOString().slice(0,10)};
+const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Set','Oct','Nov','Dic'];
+function renderRep(){
+  if(!$('rpK'))return;
+  $('rpInfo').textContent=RECHP?`MR DE RECHAZOS ${dmy(RECHP.desde)}–${dmy(RECHP.hasta)}/${RECHP.hasta.slice(0,4)} · ${RECHP.filas.toLocaleString('es-PE')} clientes`:'SIN MR DE RECHAZOS: súbelo con el botón';
+  if(!BX||!BX.d){$('rpK').innerHTML='<p class="nota">Cargando la bitácora…</p>';return}
+  const R=RECH&&RECH.r||[],byC={};R.forEach(a=>{(byC[a[3]]=byC[a[3]]||[]).push(a)});
+  const rmin=R.length?R[0][0]:null,rmax=R.length?R[R.length-1][0]:null;
+  const edts=[...new Set(BX.d.map(r=>r[3]))].filter(Boolean).sort();
+  $('rpEdt').innerHTML=['Todos',...edts].map(e=>`<option${e===rpF.edt?' selected':''}>${esc(e)}</option>`).join('');
+  const D0=BX.d.filter(r=>(!rpF.de||r[0]>=rpF.de)&&(!rpF.ha||r[0]<=rpF.ha)&&(rpF.edt==='Todos'||r[3]===rpF.edt));
+  // un registro por fecha + cliente reprogramado
+  const RP={};D0.filter(r=>r[8]==='REP').forEach(r=>{const k=r[0]+'|'+r[4];const x=RP[k]||(RP[k]={f:r[0],ruta:r[1],edt:r[3],c:String(r[4]),cli:r[5],hl:0});x.hl+=r[7]||0});
+  const L=Object.values(RP).map(x=>{const ev=!!rmax&&x.f>=addD(rmin,-1)&&addD(x.f,1)<=rmax;let rc=null;if(ev){const h=addD(x.f,3);rc=(byC[x.c]||[]).find(a=>a[0]>x.f&&a[0]<=h)||null}return Object.assign(x,{ev,rc})});
+  const agr=v=>{const e=v.filter(x=>x.ev),r=e.filter(x=>x.rc);return {n:v.length,ev:e.length,ok:e.length-r.length,re:r.length,p:e.length?Math.round(r.length/e.length*1000)/10:null,hl:r.reduce((a,x)=>a+x.rc[4],0)}};
+  const T=agr(L),tot=D0.length?new Set(D0.map(r=>r[0]+'|'+r[4])).size:0;
+  const vc=(c,l,v,sb)=>`<div class="vc" style="--c:${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sb}</div></div>`;
+  $('rpK').innerHTML=vc('#E0A92A','Clientes reprogramados',T.n.toLocaleString('es-PE'),`${T.ev.toLocaleString('es-PE')} con MR del día siguiente`)+vc('#2E9E4A','Entregados al día siguiente',T.ok.toLocaleString('es-PE'),T.ev?`${(100-(T.p||0)).toFixed(1)}% de los evaluados`:'—')
+    +vc('#D8253A','Rechazados al día siguiente',T.re.toLocaleString('es-PE'),`${f1(T.hl)} HL rechazados`)+vc(T.p==null?'#6b665b':T.p>=15?'#D8253A':T.p>=8?'#F5B800':'#2E9E4A','% reprogramación → rechazo',T.p==null?'—':T.p+'%','rechazados ÷ reprogramados evaluados')
+    +vc('#6b665b','Sin evaluar',(T.n-T.ev).toLocaleString('es-PE'),rmax?`fuera del MR (${dmy(rmin)}–${dmy(rmax)})`:'sube el MR de rechazos');
+  const pill=p=>p==null?'<span class="pill n">—</span>':`<span class="pill ${p>=15?'r':p>=8?'y':'g'}">${p}%</span>`;
+  // por mes
+  const meses=[...new Set(D0.map(r=>r[0].slice(0,7)))].sort();
+  $('rpM').innerHTML=meses.map(m=>{const dm=D0.filter(r=>r[0].slice(0,7)===m),a=agr(L.filter(x=>x.f.slice(0,7)===m));return `<tr><td><b>${MES[+m.slice(5,7)-1]} ${m.slice(0,4)}</b></td><td>${new Set(dm.map(r=>r[0]+'|'+r[4])).size.toLocaleString('es-PE')}</td><td>${f1(dm.reduce((s,r)=>s+(r[7]||0),0))}</td><td>${a.n}</td><td>${a.ev}</td><td>${a.ok}</td><td>${a.re?`<span class="pill r">${a.re}</span>`:a.ev?'<span class="pill g">0</span>':'—'}</td><td>${pill(a.p)}</td><td>${a.ev?f1(a.hl):'—'}</td></tr>`}).join('')||'<tr><td colspan="9" class="nota">Sin datos.</td></tr>';
+  // por semana: barras
+  const sems=[...new Set(L.map(x=>semana(x.f)))].sort();
+  if(!sems.length)$('rpW').innerHTML='<p class="nota">Sin reprogramaciones en el periodo.</p>';
+  else{const A=sems.map(w=>({w,...agr(L.filter(x=>semana(x.f)===w))})),mx=Math.max(...A.map(a=>a.n),1),bw=Math.max(34,Math.min(70,Math.floor(900/A.length))),H=180,W=A.length*bw+40;
+    $('rpW').innerHTML=`<svg viewBox="0 0 ${W} ${H+56}" style="min-width:${Math.min(W,900)}px;width:100%;max-height:300px">${A.map((a,i)=>{const x=20+i*bw,h=a.n/mx*H,ho=a.ok/mx*H,hr=a.re/mx*H,hp=(a.n-a.ev)/mx*H;return `<g><rect x="${x+4}" y="${H-h+20}" width="${bw-8}" height="${hp}" fill="#4a463d"/><rect x="${x+4}" y="${H-ho-hr+20}" width="${bw-8}" height="${ho}" fill="#2E9E4A"/><rect x="${x+4}" y="${H-hr+20}" width="${bw-8}" height="${hr}" fill="#D8253A"/><text x="${x+bw/2}" y="${H-h+14}" text-anchor="middle" font-size="11" fill="#F4F1E8" font-family="JetBrains Mono">${a.n}</text><text x="${x+bw/2}" y="${H+36}" text-anchor="middle" font-size="10" fill="#B9B3A3" font-family="JetBrains Mono">${dmy(a.w)}</text><text x="${x+bw/2}" y="${H+50}" text-anchor="middle" font-size="11" font-weight="700" fill="${a.p==null?'#B9B3A3':a.p>=15?'#ff6b7a':a.p>=8?'#F5B800':'#5fd47c'}" font-family="JetBrains Mono">${a.p==null?'—':a.p+'%'}</text></g>`}).join('')}</svg><div class="legend"><span><i class="dot" style="background:#2E9E4A"></i>Entregado al día siguiente</span><span><i class="dot" style="background:#D8253A"></i>Rechazado al día siguiente</span><span><i class="dot" style="background:#4a463d"></i>Sin MR para evaluar</span><span>Arriba: reprogramados · abajo: semana (lunes) y % de rechazo</span></div>`}
+  // por empresario
+  const ee=[...new Set(L.map(x=>x.edt))];
+  $('rpE').innerHTML=ee.map(e=>({e,...agr(L.filter(x=>x.edt===e))})).sort((a,b)=>b.re-a.re||b.n-a.n).map(a=>`<tr class="click" data-e="${esc(a.e)}"><td><b>${esc(a.e)}</b></td><td>${a.n}</td><td>${a.ev}</td><td>${a.ok}</td><td>${a.re?`<span class="pill r">${a.re}</span>`:'<span class="pill g">0</span>'}</td><td>${pill(a.p)}</td><td>${f1(a.hl)}</td></tr>`).join('')+(ee.length?`<tr class="tot"><td>TOTAL</td><td>${T.n}</td><td>${T.ev}</td><td>${T.ok}</td><td>${T.re}</td><td>${T.p==null?'—':T.p+'%'}</td><td>${f1(T.hl)}</td></tr>`:'');
+  $('rpE').querySelectorAll('tr[data-e]').forEach(tr=>tr.onclick=()=>{rpF.edt=rpF.edt===tr.dataset.e?'Todos':tr.dataset.e;renderRep()});
+  // detalle
+  const RR=L.filter(x=>x.rc).sort((a,b)=>b.f<a.f?-1:b.f>a.f?1:0);
+  $('rpD').innerHTML=RR.slice(0,300).map(x=>`<tr><td class="mono">${dmy(x.f)}</td><td>${esc(x.ruta)}</td><td>${esc(x.edt)}</td><td style="white-space:normal">${esc(x.c)} · ${esc(x.cli)}</td><td>${f1(x.hl)}</td><td class="mono">${dmy(x.rc[0])}</td><td>${esc(x.rc[1])}</td><td><span class="pill ${x.rc[7]==='T'?'r':'y'}">${x.rc[7]==='T'?'Total':'Parcial'}</span></td><td style="white-space:normal">${esc(x.rc[6])}</td><td>${f1(x.rc[4])}</td></tr>`).join('')||'<tr><td colspan="10" class="nota">Ningún reprogramado terminó en rechazo en el periodo evaluado.</td></tr>';
+  $('rpN').textContent=RR.length>300?`Mostrando 300 de ${RR.length}.`:'';
+}
+$('rpDe').onchange=e=>{rpF.de=e.target.value;renderRep()};$('rpHa').onchange=e=>{rpF.ha=e.target.value;renderRep()};$('rpEdt').onchange=e=>{rpF.edt=e.target.value;renderRep()};
+$('rpClr').onclick=()=>{rpF={de:'',ha:'',edt:'Todos'};$('rpDe').value=$('rpHa').value='';renderRep()};
+$('rpIn').onchange=ev=>{const files=[...ev.target.files];ev.target.value='';if(files.length){$('rpMsg').textContent='Leyendo…';procesar(files,false).then(()=>{$('rpMsg').textContent=$('upMsg').textContent.split('\n').filter(l=>/MR de rechazos|✖/.test(l)).join(' ');go('rep')})}};
+
 $('baseIn').onchange=ev=>{const files=[...ev.target.files];ev.target.value='';if(files.length){go('carga');procesar(files,false).then(()=>{$('baseMsg').textContent=$('upMsg').textContent.split('\n').filter(l=>/Base|✖/.test(l)).join(' ')})}};
 $('upIn').onchange=ev=>{const files=[...ev.target.files];ev.target.value='';if(files.length)procesar(files,false)};
 async function procesar(files,forzar){
@@ -1189,7 +1263,8 @@ async function procesar(files,forzar){
       if(d.tipo==='bita'){bnew=MOTOR.bita(sh);log(`   ✔ Bitácora: ${bnew.d.length} desplanificaciones, ${bnew.r.length} reclamos, ${bnew.a.length} adulterado`);
         const id=await putJSON(bnew);est.bita={id,n:f.name,at:nowL(),act:bnew.act,_new:1};continue}
       if(d.tipo==='fox'){log('   ℹ Este resumen de Foxtrot no hace falta: el avance ya viene en el archivo BEES.');continue}
-      if(!d.tipo){const bd=MOTOR.baseDe(sh);
+      if(!d.tipo){const rd=MOTOR.rechDe&&MOTOR.rechDe(sh);if(rd){try{await guardarRech(rd,f.name,log)}catch(e){log('   ✖ '+e.message)}continue}
+        const bd=MOTOR.baseDe(sh);
         if(bd){try{await guardarBase(bd,f.name,log);daily=true;BASECHG=true}catch(e){log('   ✖ '+e.message)}continue}
         log('   ✖ No lo reconozco. Debe ser Radar, BEES, Modulación, Geotab, SIC de ruta, Bitácora o una base maestra (placas por EDT, clientes, volumen).');continue}
       SL[d.tipo]=d.rows;NUEVO.add(d.tipo);daily=true;const fe=MOTOR.fechaDe(d.tipo,d.rows);
@@ -1222,7 +1297,7 @@ async function procesar(files,forzar){
     }
   }catch(e){console.error(e);log('✖ Error: '+(e&&e.message||e))}
 }
-const VERSION='2026-11-27j';
+const VERSION='2026-12-08a';
 async function chkVersion(){if(!NET)return;try{const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();if(v&&v!==VERSION&&!$('verBan')){document.body.insertAdjacentHTML('afterbegin','<div id="verBan" style="position:fixed;top:0;left:0;right:0;z-index:60;background:#F2C52A;color:#1a1300;text-align:center;padding:10px;font-weight:700;cursor:pointer">Hay una versión nueva de Control T2 · toca aquí para actualizar</div>');$('verBan').onclick=()=>location.reload()}}catch(e){}}
 if(NET){chkVersion();setInterval(chkVersion,120000)}
 if(!NET)document.body.insertAdjacentHTML('afterbegin','<a href="https://seguimiento-delivery-t2.netlify.app/control" target="_blank" rel="noopener" style="display:block;position:relative;z-index:5;background:#D8253A;color:#fff;text-align:center;padding:10px;font-weight:700;text-decoration:none">⚠ Esta es la copia de prueba en Claude (data de ejemplo). La data real del día está en Control T2 → toca aquí para abrirlo</a>');
@@ -1573,7 +1648,7 @@ function resort(id){const tb=$(id);if(!tb)return;const st=SORT[id];
 }
 
 /* ---------- nav ---------- */
-function go(p){if(p==='carga')renderBases();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));window.scrollTo({top:document.getElementById('nav').offsetTop,behavior:'smooth'})}
+function go(p){if(p==='carga')renderBases();if(p==='rep'){renderRep();cargarRech().then(renderRep)}document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));window.scrollTo({top:document.getElementById('nav').offsetTop,behavior:'smooth'})}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
 function tick(){const d=new Date();$('hora').textContent=d.toTimeString().slice(0,5);$('fecha').textContent=d.toLocaleDateString('es-PE',{weekday:'short',day:'2-digit',month:'short'})}
 tick();setInterval(tick,15000);
