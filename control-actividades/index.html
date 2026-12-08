@@ -332,7 +332,7 @@ footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display
   <div class="bar"><label class="fecha">Desde <input type="date" id="rpDe"></label><label class="fecha">Hasta <input type="date" id="rpHa"></label><select id="rpEdt"></select><button class="btn gold" id="rpMesB">Mes actual</button><button class="btn" id="rpClr">Todo</button></div>
   <div class="vk" id="rpK"></div>
  </section>
- <section><h2><span class="n">R1b</span>Por canal</h2><p class="sub">Mayorista, Key Accounts (KA) y el resto de clientes. Toca un canal para filtrar toda la pestaña.</p>
+ <section><h2><span class="n">R1b</span>Por canal</h2><p class="sub">Mayorista, Key Accounts (KA) y el resto de clientes. Toca un canal para filtrar toda la pestaña. Toca un título (⇅) para ordenar de mayor a menor o de menor a mayor.</p>
   <div class="bar" id="rpCb"></div>
   <div class="card tw"><table><thead><tr><th>Canal</th><th>Reprogramados</th><th>Evaluados</th><th>Entregados</th><th>Rechazados</th><th>% rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpC"></tbody></table></div></section>
  <section><h2><span class="n">R2</span>Tendencia por mes</h2><p class="sub">Cómo va la desplanificación y cuántas reprogramaciones terminan en rechazo al día siguiente.</p>
@@ -1272,6 +1272,7 @@ function renderRep(){
   const RR=L.filter(x=>x.rc).sort((a,b)=>b.f<a.f?-1:b.f>a.f?1:0);
   $('rpD').innerHTML=RR.slice(0,300).map(x=>`<tr><td class="mono">${dmy(x.f)}</td><td>${esc(x.ruta)}</td><td>${esc(x.edt)}</td><td>${x.cn==='R'?'Resto':x.cn==='M'?'Mayorista':'KA'}</td><td class="mono">${esc(x.zn)}</td><td>${esc(x.sv)}</td><td style="white-space:normal">${esc(x.c)} · ${esc(x.cli)}</td><td>${f1(x.hl)}</td><td class="mono">${dmy(x.rc[0])}</td><td>${esc(x.rc[1])}</td><td><span class="pill ${x.rc[7]==='T'?'r':'y'}">${x.rc[7]==='T'?'Total':'Parcial'}</span></td><td style="white-space:normal">${esc(x.rc[6])}</td><td>${f1(x.rc[4])}</td></tr>`).join('')||'<tr><td colspan="10" class="nota">Ningún reprogramado terminó en rechazo en el periodo evaluado.</td></tr>';
   $('rpN').textContent=RR.length>300?`Mostrando 300 de ${RR.length}.`:'';
+  ['rpC','rpM','rpE','rpS','rpZ','rpD'].forEach(resort);
 }
 $('rpDe').onchange=e=>{rpF.de=e.target.value;renderRep()};$('rpHa').onchange=e=>{rpF.ha=e.target.value;renderRep()};$('rpEdt').onchange=e=>{rpF.edt=e.target.value;renderRep()};
 $('rpClr').onclick=()=>{rpF={de:'',ha:'',edt:'Todos',sv:'',zn:''};renderRep()};$('rpMesB').onclick=()=>{rpF=rpMes();renderRep()};$('rpGd').onclick=()=>{rpG='d';renderRep()};$('rpGs').onclick=()=>{rpG='s';renderRep()};
@@ -1327,7 +1328,7 @@ async function procesar(files,forzar){
     }
   }catch(e){console.error(e);log('✖ Error: '+(e&&e.message||e))}
 }
-const VERSION='2026-12-08f';
+const VERSION='2026-12-08g';
 async function chkVersion(){if(!NET)return;try{const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();if(v&&v!==VERSION&&!$('verBan')){document.body.insertAdjacentHTML('afterbegin','<div id="verBan" style="position:fixed;top:0;left:0;right:0;z-index:60;background:#F2C52A;color:#1a1300;text-align:center;padding:10px;font-weight:700;cursor:pointer">Hay una versión nueva de Control T2 · toca aquí para actualizar</div>');$('verBan').onclick=()=>location.reload()}}catch(e){}}
 if(NET){chkVersion();setInterval(chkVersion,120000)}
 if(!NET)document.body.insertAdjacentHTML('afterbegin','<a href="https://seguimiento-delivery-t2.netlify.app/control" target="_blank" rel="noopener" style="display:block;position:relative;z-index:5;background:#D8253A;color:#fff;text-align:center;padding:10px;font-weight:700;text-decoration:none">⚠ Esta es la copia de prueba en Claude (data de ejemplo). La data real del día está en Control T2 → toca aquí para abrirlo</a>');
@@ -1665,11 +1666,11 @@ function addPlay(t,bid='mapE',sfx=''){
 
 /* ---------- orden por columnas ---------- */
 const SORT={};
-const pv=s=>{s=(s||'').trim();if(/^\d{1,2}:\d{2}/.test(s))return +s.slice(0,2)*60+ +s.slice(3,5);const m=s.replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?+m[0]:s.toLowerCase()};
+const pv=s=>{s=(s||'').trim();if(/^\d{2}\/\d{2}(\/\d{4})?$/.test(s))return (+(s.slice(6,10)||0))*1e4+ +s.slice(3,5)*100+ +s.slice(0,2);if(/^\d{1,2}:\d{2}/.test(s))return +s.slice(0,2)*60+ +s.slice(3,5);const m=s.replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?+m[0]:s.toLowerCase()};
 function resort(id){const tb=$(id);if(!tb)return;const st=SORT[id];
   const ths=tb.closest('table').querySelectorAll('th');
   ths.forEach((th,i)=>{if(!th.dataset.b){th.dataset.b=1;th.style.cursor='pointer';th.onclick=()=>{const s=SORT[id];SORT[id]={i,d:s&&s.i===i?-s.d:-1};resort(id)}}
-    th.querySelector('.ar')?.remove();if(st&&st.i===i)th.insertAdjacentHTML('beforeend',`<span class="ar"> ${st.d<0?'▼':'▲'}</span>`)});
+    th.querySelector('.ar')?.remove();th.insertAdjacentHTML('beforeend',st&&st.i===i?`<span class="ar"> ${st.d<0?'▼':'▲'}</span>`:'<span class="ar" style="opacity:.45"> ⇅</span>')});
   if(!st)return;
   const rows=[...tb.querySelectorAll('tr:not(.tot):not(.exp)')],tot=[...tb.querySelectorAll('tr.tot')],exp=[...tb.querySelectorAll('tr.exp')];
   if(st.d<0)rows.sort((a,b)=>{const x=pv(a.cells[st.i]?.textContent),y=pv(b.cells[st.i]?.textContent);return (typeof x==='number'&&typeof y==='number')?y-x:String(y).localeCompare(String(x))});
