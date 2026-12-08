@@ -329,7 +329,7 @@ footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display
   <h2><span class="n">R1</span>Seguimiento de reprogramación respecto al rechazo</h2>
   <p class="sub">Cada cliente <b>reprogramado</b> en la bitácora se busca en el MR de rechazos de los días siguientes (hasta 3 días). Si aparece, quedó <b style="color:var(--bad)">rechazado</b>; si no aparece, se cuenta como <b style="color:var(--ok)">entregado</b>.</p>
   <div class="bar"><span class="fecha" id="rpInfo"></span><label class="btn" style="padding:6px 12px;font-size:13px">📤 Subir MR de rechazos<input id="rpIn" type="file" accept=".xlsx,.xls,.xlsm" hidden></label><span class="nota" id="rpMsg" style="margin:0"></span></div>
-  <div class="bar"><label class="fecha">Desde <input type="date" id="rpDe"></label><label class="fecha">Hasta <input type="date" id="rpHa"></label><select id="rpEdt"></select><button class="btn" id="rpClr">Todo</button></div>
+  <div class="bar"><label class="fecha">Desde <input type="date" id="rpDe"></label><label class="fecha">Hasta <input type="date" id="rpHa"></label><select id="rpEdt"></select><button class="btn gold" id="rpMesB">Mes actual</button><button class="btn" id="rpClr">Todo</button></div>
   <div class="vk" id="rpK"></div>
  </section>
  <section><h2><span class="n">R2</span>Tendencia por mes</h2><p class="sub">Cómo va la desplanificación y cuántas reprogramaciones terminan en rechazo al día siguiente.</p>
@@ -1203,12 +1203,14 @@ async function guardarRech(rows,nombre,log){
   RECH={_id:id,r:all};RECHP=Object.assign({por:USER&&USER.n},p);
   const nf=rows.map(a=>a[0]).sort();log(`   ✔ MR de rechazos: ${rows.length.toLocaleString('es-PE')} clientes rechazados del ${dmy(nf[0])} al ${dmy(nf[nf.length-1])} · acumulado ${dmy(p.desde)}–${dmy(p.hasta)}`);
 }
-let rpF={de:'',ha:'',edt:'Todos'};
+const rpMes=()=>{const d=(typeof D!=='undefined'&&D&&D.dia)||new Date(Date.now()-5*36e5).toISOString().slice(0,10);const a=d.slice(0,7)+'-01',n=new Date(+d.slice(0,4),+d.slice(5,7),0).getDate();return {de:a,ha:d.slice(0,7)+'-'+String(n).padStart(2,'0'),edt:'Todos'}};
+let rpF=null;
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const semana=s=>{const d=new Date(s+'T12:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return d.toISOString().slice(0,10)};
 const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Set','Oct','Nov','Dic'];
 function renderRep(){
   if(!$('rpK'))return;
+  if(!rpF)rpF=rpMes();$('rpDe').value=rpF.de;$('rpHa').value=rpF.ha;
   $('rpInfo').textContent=RECHP?`MR DE RECHAZOS ${dmy(RECHP.desde)}–${dmy(RECHP.hasta)}/${RECHP.hasta.slice(0,4)} · ${RECHP.filas.toLocaleString('es-PE')} clientes`:'SIN MR DE RECHAZOS: súbelo con el botón';
   if(!BX||!BX.d){$('rpK').innerHTML='<p class="nota">Cargando la bitácora…</p>';return}
   const R=RECH&&RECH.r||[],byC={};R.forEach(a=>{(byC[a[3]]=byC[a[3]]||[]).push(a)});
@@ -1244,7 +1246,7 @@ function renderRep(){
   $('rpN').textContent=RR.length>300?`Mostrando 300 de ${RR.length}.`:'';
 }
 $('rpDe').onchange=e=>{rpF.de=e.target.value;renderRep()};$('rpHa').onchange=e=>{rpF.ha=e.target.value;renderRep()};$('rpEdt').onchange=e=>{rpF.edt=e.target.value;renderRep()};
-$('rpClr').onclick=()=>{rpF={de:'',ha:'',edt:'Todos'};$('rpDe').value=$('rpHa').value='';renderRep()};
+$('rpClr').onclick=()=>{rpF={de:'',ha:'',edt:'Todos'};renderRep()};$('rpMesB').onclick=()=>{rpF=rpMes();renderRep()};
 $('rpIn').onchange=ev=>{const files=[...ev.target.files];ev.target.value='';if(files.length){$('rpMsg').textContent='Leyendo…';procesar(files,false).then(()=>{$('rpMsg').textContent=$('upMsg').textContent.split('\n').filter(l=>/MR de rechazos|✖/.test(l)).join(' ');go('rep')})}};
 
 $('baseIn').onchange=ev=>{const files=[...ev.target.files];ev.target.value='';if(files.length){go('carga');procesar(files,false).then(()=>{$('baseMsg').textContent=$('upMsg').textContent.split('\n').filter(l=>/Base|✖/.test(l)).join(' ')})}};
@@ -1297,7 +1299,7 @@ async function procesar(files,forzar){
     }
   }catch(e){console.error(e);log('✖ Error: '+(e&&e.message||e))}
 }
-const VERSION='2026-12-08b';
+const VERSION='2026-12-08c';
 async function chkVersion(){if(!NET)return;try{const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();if(v&&v!==VERSION&&!$('verBan')){document.body.insertAdjacentHTML('afterbegin','<div id="verBan" style="position:fixed;top:0;left:0;right:0;z-index:60;background:#F2C52A;color:#1a1300;text-align:center;padding:10px;font-weight:700;cursor:pointer">Hay una versión nueva de Control T2 · toca aquí para actualizar</div>');$('verBan').onclick=()=>location.reload()}}catch(e){}}
 if(NET){chkVersion();setInterval(chkVersion,120000)}
 if(!NET)document.body.insertAdjacentHTML('afterbegin','<a href="https://seguimiento-delivery-t2.netlify.app/control" target="_blank" rel="noopener" style="display:block;position:relative;z-index:5;background:#D8253A;color:#fff;text-align:center;padding:10px;font-weight:700;text-decoration:none">⚠ Esta es la copia de prueba en Claude (data de ejemplo). La data real del día está en Control T2 → toca aquí para abrirlo</a>');
