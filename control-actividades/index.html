@@ -332,7 +332,7 @@ footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display
   <div class="bar"><label class="fecha">Desde <input type="date" id="rpDe"></label><label class="fecha">Hasta <input type="date" id="rpHa"></label><select id="rpEdt"></select><button class="btn gold" id="rpMesB">Mes actual</button><button class="btn" id="rpClr">Todo</button></div>
   <div class="vk" id="rpK"></div>
  </section>
- <section><h2><span class="n">R1b</span>Por canal</h2><p class="sub">Mayorista, Key Accounts (KA) y el resto de clientes. Toca un canal para filtrar toda la pestaña. Toca un título (⇅) para ordenar de mayor a menor o de menor a mayor.</p>
+ <section><h2><span class="n">R1b</span>Por canal</h2><p class="sub">Mayorista, Key Accounts (KA) y DSD (el resto de clientes). Toca un canal para filtrar toda la pestaña. Toca un título (⇅) para ordenar de mayor a menor o de menor a mayor.</p>
   <div class="bar" id="rpCb"></div>
   <div class="card tw"><table><thead><tr><th>Canal</th><th>Reprogramados</th><th>Evaluados</th><th>Entregados</th><th>Rechazados</th><th>% rechazo</th><th>HL rechazado</th></tr></thead><tbody id="rpC"></tbody></table></div></section>
  <section><h2><span class="n">R2</span>Tendencia por mes</h2><p class="sub">Cómo va la desplanificación y cuántas reprogramaciones terminan en rechazo al día siguiente.</p>
@@ -1212,7 +1212,7 @@ async function guardarRech(rows,nombre,log){
 }
 const rpMes=()=>{const d=(typeof D!=='undefined'&&D&&D.dia)||new Date(Date.now()-5*36e5).toISOString().slice(0,10);const a=d.slice(0,7)+'-01',n=new Date(+d.slice(0,4),+d.slice(5,7),0).getDate();return {de:a,ha:d.slice(0,7)+'-'+String(n).padStart(2,'0'),edt:'Todos'}};
 let rpF=null,rpG='d',rpC='';
-const CNN={M:'Mayorista',K:'Key Accounts (KA)',R:'Resto'};
+const CNN={M:'Mayorista',K:'Key Accounts (KA)',R:'DSD'};
 const rpCn=(c,sv)=>{const b=(BASE&&BASE.cn)||{};return b[String(c)]||(/\bKA\b/i.test(sv||'')?'K':'R')};
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const semana=s=>{const d=new Date(s+'T12:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return d.toISOString().slice(0,10)};
@@ -1240,7 +1240,7 @@ function renderRep(){
   { const pl=p=>p==null?'<span class="pill n">—</span>':`<span class="pill ${p>=15?'r':p>=8?'y':'g'}">${p}%</span>`;
     const C=['M','K','R'].map(k=>({k,...agr(LA.filter(x=>x.cn===k))})),TT=agr(LA);
     $('rpC').innerHTML=C.map(a=>`<tr class="click${rpC===a.k?' selr':''}" data-c="${a.k}"><td><b>${CNN[a.k]}</b></td><td>${a.n}</td><td>${a.ev}</td><td>${a.ok}</td><td>${a.re?`<span class="pill r">${a.re}</span>`:'<span class="pill g">0</span>'}</td><td>${pl(a.p)}</td><td>${f1(a.hl)}</td></tr>`).join('')+`<tr class="tot"><td>TOTAL</td><td>${TT.n}</td><td>${TT.ev}</td><td>${TT.ok}</td><td>${TT.re}</td><td>${TT.p==null?'—':TT.p+'%'}</td><td>${f1(TT.hl)}</td></tr>`;
-    $('rpCb').innerHTML=[['','Todos'],['M','Mayorista'],['K','KA'],['R','Resto']].map(([k,l])=>`<button class="btn${rpC===k?' gold':''}" data-cc="${k}">${l}</button>`).join('');
+    $('rpCb').innerHTML=[['','Todos'],['M','Mayorista'],['K','KA'],['R','DSD']].map(([k,l])=>`<button class="btn${rpC===k?' gold':''}" data-cc="${k}">${l}</button>`).join('');
     const sel=k=>{rpC=rpC===k&&k?'':k;renderRep()};
     $('rpCb').querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>sel(b.dataset.cc));$('rpC').querySelectorAll('tr[data-c]').forEach(tr=>tr.onclick=()=>sel(tr.dataset.c)); }
   const pill=p=>p==null?'<span class="pill n">—</span>':`<span class="pill ${p>=15?'r':p>=8?'y':'g'}">${p}%</span>`;
@@ -1270,7 +1270,7 @@ function renderRep(){
   if($('rpFq'))$('rpFq').onclick=()=>{rpF.sv=rpF.zn='';renderRep()};
   // detalle
   const RR=L.filter(x=>x.rc).sort((a,b)=>b.f<a.f?-1:b.f>a.f?1:0);
-  $('rpD').innerHTML=RR.slice(0,300).map(x=>`<tr><td class="mono">${dmy(x.f)}</td><td>${esc(x.ruta)}</td><td>${esc(x.edt)}</td><td>${x.cn==='R'?'Resto':x.cn==='M'?'Mayorista':'KA'}</td><td class="mono">${esc(x.zn)}</td><td>${esc(x.sv)}</td><td style="white-space:normal">${esc(x.c)} · ${esc(x.cli)}</td><td>${f1(x.hl)}</td><td class="mono">${dmy(x.rc[0])}</td><td>${esc(x.rc[1])}</td><td><span class="pill ${x.rc[7]==='T'?'r':'y'}">${x.rc[7]==='T'?'Total':'Parcial'}</span></td><td style="white-space:normal">${esc(x.rc[6])}</td><td>${f1(x.rc[4])}</td></tr>`).join('')||'<tr><td colspan="10" class="nota">Ningún reprogramado terminó en rechazo en el periodo evaluado.</td></tr>';
+  $('rpD').innerHTML=RR.slice(0,300).map(x=>`<tr><td class="mono">${dmy(x.f)}</td><td>${esc(x.ruta)}</td><td>${esc(x.edt)}</td><td>${x.cn==='R'?'DSD':x.cn==='M'?'Mayorista':'KA'}</td><td class="mono">${esc(x.zn)}</td><td>${esc(x.sv)}</td><td style="white-space:normal">${esc(x.c)} · ${esc(x.cli)}</td><td>${f1(x.hl)}</td><td class="mono">${dmy(x.rc[0])}</td><td>${esc(x.rc[1])}</td><td><span class="pill ${x.rc[7]==='T'?'r':'y'}">${x.rc[7]==='T'?'Total':'Parcial'}</span></td><td style="white-space:normal">${esc(x.rc[6])}</td><td>${f1(x.rc[4])}</td></tr>`).join('')||'<tr><td colspan="10" class="nota">Ningún reprogramado terminó en rechazo en el periodo evaluado.</td></tr>';
   $('rpN').textContent=RR.length>300?`Mostrando 300 de ${RR.length}.`:'';
   ['rpC','rpM','rpE','rpS','rpZ','rpD'].forEach(resort);
 }
@@ -1328,7 +1328,7 @@ async function procesar(files,forzar){
     }
   }catch(e){console.error(e);log('✖ Error: '+(e&&e.message||e))}
 }
-const VERSION='2026-12-08g';
+const VERSION='2026-12-08h';
 async function chkVersion(){if(!NET)return;try{const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();if(v&&v!==VERSION&&!$('verBan')){document.body.insertAdjacentHTML('afterbegin','<div id="verBan" style="position:fixed;top:0;left:0;right:0;z-index:60;background:#F2C52A;color:#1a1300;text-align:center;padding:10px;font-weight:700;cursor:pointer">Hay una versión nueva de Control T2 · toca aquí para actualizar</div>');$('verBan').onclick=()=>location.reload()}}catch(e){}}
 if(NET){chkVersion();setInterval(chkVersion,120000)}
 if(!NET)document.body.insertAdjacentHTML('afterbegin','<a href="https://seguimiento-delivery-t2.netlify.app/control" target="_blank" rel="noopener" style="display:block;position:relative;z-index:5;background:#D8253A;color:#fff;text-align:center;padding:10px;font-weight:700;text-decoration:none">⚠ Esta es la copia de prueba en Claude (data de ejemplo). La data real del día está en Control T2 → toca aquí para abrirlo</a>');
