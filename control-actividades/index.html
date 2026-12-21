@@ -189,6 +189,9 @@ footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--line);display
  .hb.mot{grid-template-columns:118px 1fr 30px}
 }
 @media (max-width:380px){.row{grid-template-columns:46px 1fr}.row .st{grid-column:1/-1}}
+.llbk{font-family:'JetBrains Mono',monospace;font-size:11px;color:#ff9aa5;margin-top:4px;white-space:normal;line-height:1.35}
+#llPop{position:absolute;z-index:999;background:#16140f;border:1px solid #D8253A;border-radius:10px;padding:10px 12px;font-size:13px;color:#F4F1E8;box-shadow:0 8px 24px rgba(0,0,0,.6);max-width:300px}
+#llPop b{color:#ff6b7a;display:block;margin-bottom:4px}#llPop .x{font-size:11px;color:#8a8475;margin-top:6px}
 </style>
 </head>
 <body>
@@ -1328,7 +1331,7 @@ async function procesar(files,forzar){
     }
   }catch(e){console.error(e);log('✖ Error: '+(e&&e.message||e))}
 }
-const VERSION='2026-12-08h';
+const VERSION='2026-12-21a';
 async function chkVersion(){if(!NET)return;try{const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();if(v&&v!==VERSION&&!$('verBan')){document.body.insertAdjacentHTML('afterbegin','<div id="verBan" style="position:fixed;top:0;left:0;right:0;z-index:60;background:#F2C52A;color:#1a1300;text-align:center;padding:10px;font-weight:700;cursor:pointer">Hay una versión nueva de Control T2 · toca aquí para actualizar</div>');$('verBan').onclick=()=>location.reload()}}catch(e){}}
 if(NET){chkVersion();setInterval(chkVersion,120000)}
 if(!NET)document.body.insertAdjacentHTML('afterbegin','<a href="https://seguimiento-delivery-t2.netlify.app/control" target="_blank" rel="noopener" style="display:block;position:relative;z-index:5;background:#D8253A;color:#fff;text-align:center;padding:10px;font-weight:700;text-decoration:none">⚠ Esta es la copia de prueba en Claude (data de ejemplo). La data real del día está en Control T2 → toca aquí para abrirlo</a>');
@@ -1503,8 +1506,9 @@ function renderBX(){
     const LR=Object.entries(G).map(([e,v])=>{const ok=v.filter(r=>r[6]>0).length;return {e,v,t:v.filter(r=>r[3]==='T').length,p:v.filter(r=>r[3]==='P').length,n:v.length,ok,no:v.length-ok,pc:pc(ok,v.length)}}).sort((a,b)=>b.no-a.no||b.n-a.n);
     const tt=LR.reduce((a,x)=>({t:a.t+x.t,p:a.p+x.p,n:a.n+x.n,ok:a.ok+x.ok,no:a.no+x.no}),{t:0,p:0,n:0,ok:0,no:0});
     const bk=r=>`${r[1]} V${r[2]} · ${r[3]==='T'?'total':'parcial'}${bxF.de&&bxF.de===bxF.ha?'':' · '+dmy(r[0])}`;
-    $('bxLlT').innerHTML=LR.map(x=>`<tr class="click" data-ll="${esc(x.e)}"><td><b>${esc(x.e)}</b></td><td>${x.t}</td><td>${x.p}</td><td>${x.n}</td><td>${x.ok}</td><td>${x.no?`<span class="pill r">${x.no} BK sin cumplimiento</span>`:'<span class="pill g">0</span>'}</td><td><span class="pill ${cls(x.pc)}">${x.pc}%</span></td></tr><tr class="exp" data-for="${esc(x.e)}" hidden><td colspan="7" style="white-space:normal;font-size:12px;color:var(--mut)">${x.no?'<b style="color:#ff6b7a">Sin llenar:</b> '+x.v.filter(r=>!r[6]).map(bk).join(' · ')+'<br>':''}${x.ok?'<b style="color:#6fdc8a">Llenados:</b> '+x.v.filter(r=>r[6]).map(r=>bk(r)+' ('+r[6]+' clientes)').join(' · '):''}</td></tr>`).join('')+
+    $('bxLlT').innerHTML=LR.map(x=>`<tr class="click" data-ll="${esc(x.e)}"><td><b>${esc(x.e)}</b></td><td>${x.t}</td><td>${x.p}</td><td>${x.n}</td><td>${x.ok}</td><td>${x.no?`<span class="pill r llnota" data-n="${esc(x.v.filter(r=>!r[6]).map(bk).join('\n'))}" title="Toca para ver los BK" style="cursor:pointer">${x.no} BK sin cumplimiento ▾</span><div class="llbk">${x.v.filter(r=>!r[6]).map(r=>esc(r[1])+(r[2]?' V'+r[2]:'')).join(' · ')}</div>`:'<span class="pill g">0</span>'}</td><td><span class="pill ${cls(x.pc)}">${x.pc}%</span></td></tr><tr class="exp" data-for="${esc(x.e)}" hidden><td colspan="7" style="white-space:normal;font-size:12px;color:var(--mut)">${x.no?'<b style="color:#ff6b7a">Sin llenar:</b> '+x.v.filter(r=>!r[6]).map(bk).join(' · ')+'<br>':''}${x.ok?'<b style="color:#6fdc8a">Llenados:</b> '+x.v.filter(r=>r[6]).map(r=>bk(r)+' ('+r[6]+' clientes)').join(' · '):''}</td></tr>`).join('')+
      (LR.length?`<tr class="tot"><td>TOTAL</td><td>${tt.t}</td><td>${tt.p}</td><td>${tt.n}</td><td>${tt.ok}</td><td>${tt.no}</td><td>${pc(tt.ok,tt.n)??'—'}%</td></tr>`:'<tr><td colspan="7" class="nota">Sin desplanificaciones en la hoja BITACORA para este periodo.</td></tr>');
+    $('bxLlT').querySelectorAll('.llnota').forEach(el=>el.onclick=ev=>{ev.stopPropagation();let n=document.getElementById('llPop');if(n&&n.dataset.k===el.dataset.n){n.remove();return}if(n)n.remove();n=document.createElement('div');n.id='llPop';n.dataset.k=el.dataset.n;n.innerHTML='<b>BK sin clientes llenados</b>'+el.dataset.n.split('\n').map(t=>'<div>• '+esc(t)+'</div>').join('')+'<div class="x">toca fuera para cerrar</div>';document.body.appendChild(n);const r=el.getBoundingClientRect();n.style.top=(window.scrollY+r.bottom+6)+'px';n.style.left=Math.max(8,Math.min(window.scrollX+r.left,window.scrollX+innerWidth-n.offsetWidth-8))+'px'});
     $('bxLlT').querySelectorAll('tr[data-ll]').forEach(el=>el.onclick=()=>{const x=$('bxLlT').querySelector(`tr.exp[data-for="${CSS.escape(el.dataset.ll)}"]`);x.hidden=!x.hidden});
     $('bxLlN').textContent=tt.n?`${tt.n} desplanificaciones (${tt.t} totales y ${tt.p} parciales) · ${tt.no} BK sin clientes llenados. Se cruza por número de transporte (o ruta + viaje) contra la hoja DESPLANIFICACIÓN del mismo día.`:''}}
   // diario
@@ -1681,6 +1685,7 @@ function resort(id){const tb=$(id);if(!tb)return;const st=SORT[id];
 /* ---------- nav ---------- */
 function go(p){if(p==='carga')renderBases();if(p==='rep'){renderRep();Promise.all([cargarRech(),cargarBase().catch(()=>null)]).then(renderRep)}document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('on',x.id==='p-'+p));window.scrollTo({top:document.getElementById('nav').offsetTop,behavior:'smooth'})}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+document.addEventListener('click',e=>{const n=document.getElementById('llPop');if(n&&!e.target.closest('#llPop,.llnota'))n.remove()});
 function tick(){const d=new Date();$('hora').textContent=d.toTimeString().slice(0,5);$('fecha').textContent=d.toLocaleDateString('es-PE',{weekday:'short',day:'2-digit',month:'short'})}
 tick();setInterval(tick,15000);
 
