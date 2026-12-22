@@ -218,9 +218,9 @@ function bita(S){ // S: hojas como AOA
   const sh=re=>{const k=Object.keys(S).find(n=>re.test(n));return k?S[k]:[]};
   const ok=s=>{s=dateOf(s);if(!s)return null;let y=+s.slice(0,4);if(y<2000)s=(y+1000)+s.slice(4);return s};
   const de=objs(sh(/^DESPLANIFICACI/i)),rec=objs(sh(/^RECLAMOS$/i)),adu=objs(sh(/^ADULTERADO$/i)),be=objs(sh(/^BD EDT$/i)),bcl=objs(sh(/^BD CLIENTE$/i));
-  const edt={};be.forEach(r=>{const k=str(r.Ruta);if(!(k in edt))edt[k]=r['E.T']});
+  const edt={};be.forEach(r=>{const k=str(r.Ruta).trim().toUpperCase();if(!(k in edt))edt[k]=r['E.T']});
   const bc={};bcl.forEach(r=>{const k=id(r['Customer ID']);if(k&&!(k in bc))bc[k]=r});
-  const en=r=>{const e=edt[str(r)];return e==null?'Sin EDT':(EDTN[e]||(typeof e==='string'?e:'Sin EDT'))};
+  const en=r=>{const e=edt[str(r).trim().toUpperCase()];return e==null?'Sin EDT':(EDTN[e]||(typeof e==='string'?e:'Sin EDT'))};
   const acc=v=>{v=str(v).toUpperCase();return v.includes('ZT')?'ZT':(v.includes('REPROG')?'REP':'SC')};
   const D=[];
   de.forEach(r=>{const f=ok(r.FECHA);if(!f||NA(r.CODIGO))return;const cs=id(r.CODIGO);const isN=/^\d+$/.test(cs);const c=isN?Number(cs):cs;
@@ -240,8 +240,8 @@ function bita(S){ // S: hojas como AOA
   // hoja BITACORA: desplanificaciones totales y parciales por BK (sin cambio de cabecera) y si el asistente llenó sus clientes
   const Bk=[];{const A=sh(/^BITACORA$/i);let hi=-1;for(let i=0;i<Math.min(15,A.length);i++){const h=(A[i]||[]).map(x=>String(x==null?'':x).trim().toUpperCase());if(h.includes('FECHA')&&h.includes('RUTA')&&h.includes('MOTIVO')){hi=i;break}}
     if(hi>=0){const bo=objs(A.slice(hi));const byT={},byRV={};
-      de.forEach(r=>{const f=ok(r.FECHA);if(!f)return;const t=id(r.TRANSPORTE),k=f+'|'+str(r.RUTA).trim()+'|'+id(r['# VIAJE']);if(t)byT[f+'|'+t]=(byT[f+'|'+t]||0)+1;byRV[k]=(byRV[k]||0)+1});
-      bo.forEach(r=>{const f=ok(r.FECHA),m=str(r.MOTIVO).toUpperCase();if(!f||!m.includes('DESPLAN'))return;const ruta=str(r.RUTA).trim(),v=id(r.VIAJE),t=id(r.TRANSPORTE);
+      de.forEach(r=>{const f=ok(r.FECHA);if(!f)return;const t=id(r.TRANSPORTE),k=f+'|'+str(r.RUTA).trim().toUpperCase()+'|'+id(r['# VIAJE']);if(t)byT[f+'|'+t]=(byT[f+'|'+t]||0)+1;byRV[k]=(byRV[k]||0)+1});
+      bo.forEach(r=>{const f=ok(r.FECHA),m=str(r.MOTIVO).toUpperCase();if(!f||!m.includes('DESPLAN'))return;const ruta=str(r.RUTA).trim().toUpperCase(),v=id(r.VIAJE),t=id(r.TRANSPORTE);
         const n=(t&&byT[f+'|'+t])||byRV[f+'|'+ruta+'|'+v]||0;Bk.push([f,ruta,v,m.includes('PARCIAL')?'P':'T',en(ruta),t,n])})}}
   const now=new Date(Date.now()-5*3600e3);
   return {b:Bk,act:pad(now.getUTCDate())+'/'+pad(now.getUTCMonth()+1)+'/'+now.getUTCFullYear()+' '+pad(now.getUTCHours())+':'+pad(now.getUTCMinutes()),d:D,r:Rr,a:A,ag:AG,agf};

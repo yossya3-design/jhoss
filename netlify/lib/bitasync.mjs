@@ -6,7 +6,7 @@ import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 
 const FILE_ID = "1TwSBNWfZPRqk0GsDTjd1HUMrkwsDNHDN";
-const MV = 2; // sube este número cuando cambie lo que se extrae de la bitácora
+const MV = 3; // sube este número cuando cambie lo que se extrae de la bitácora
 const HOJAS = ["BITACORA", "DESPLANIFICACIÓN", "RECLAMOS", "ADULTERADO", "BD EDT", "BD CLIENTE", "AGENDAS TELEFÓNICAS"];
 const URLS = [
   `https://drive.usercontent.google.com/download?id=${FILE_ID}&export=download&confirm=t`,
